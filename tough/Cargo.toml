@@ -33,7 +33,7 @@ serde_plain = "1"
 snafu = { version = "0.8", features = ["futures"] }
 tempfile = "3"
 futures-util = "0.3"
-typed-path = "0.12"
+typed-path = "0.13"
 # pinned: aws-lc-rs re-exports untrusted 0.7 types in its public DER API
 untrusted = "0.7.1"
 url = "2"
