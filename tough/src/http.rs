@@ -131,11 +131,20 @@ impl HttpTransportBuilder {
         self
     }
 
+    /// Use this TLS configuration for every request, in place of the platform verifier, e.g. to
+    /// trust an application's own root store. It is used as given, ALPN protocols included, and
+    /// takes precedence over [`Self::crypto_provider`].
+    #[must_use]
+    pub fn tls_config(mut self, config: rustls::ClientConfig) -> Self {
+        self.tls_config = Some(config);
+        self
+    }
+
     /// Construct an [`HttpTransport`] transport from this builder's settings.
     pub fn build(mut self) -> HttpTransport {
-        // Pre-build the TLS config if a custom CryptoProvider was supplied.
+        // Pre-build the TLS config if a custom CryptoProvider was supplied and no config was.
         // This avoids re-loading native certs on every request/retry.
-        if let Some(ref provider) = self.crypto_provider {
+        if let (None, Some(provider)) = (&self.tls_config, &self.crypto_provider) {
             match rustls::ClientConfig::builder_with_provider(provider.clone())
                 .with_safe_default_protocol_versions()
                 .and_then(BuilderVerifierExt::with_platform_verifier)
@@ -628,5 +637,39 @@ mod tests {
     fn default_builder_has_no_custom_provider() {
         let transport = HttpTransportBuilder::new().build();
         assert!(transport.settings.crypto_provider.is_none());
+    }
+
+    fn config_trusting_nothing() -> rustls::ClientConfig {
+        let mut config =
+            rustls::ClientConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
+                .with_safe_default_protocol_versions()
+                .unwrap()
+                .with_root_certificates(rustls::RootCertStore::empty())
+                .with_no_client_auth();
+        config.alpn_protocols = vec![b"custom".to_vec()];
+        config
+    }
+
+    #[test]
+    fn a_supplied_tls_config_is_used_as_given() {
+        let transport = HttpTransportBuilder::new()
+            .crypto_provider(aws_lc_rs::default_provider())
+            .tls_config(config_trusting_nothing())
+            .build();
+        let config = transport.settings.tls_config.expect("the supplied config");
+        assert_eq!(config.alpn_protocols, vec![b"custom".to_vec()]);
+        assert!(transport.settings.tls_error.is_none());
+    }
+
+    #[test]
+    fn a_provider_alone_still_builds_the_platform_verifier_config() {
+        let transport = HttpTransportBuilder::new()
+            .crypto_provider(aws_lc_rs::default_provider())
+            .build();
+        let config = transport
+            .settings
+            .tls_config
+            .expect("a platform verifier config");
+        assert!(config.alpn_protocols.contains(&b"http/1.1".to_vec()));
     }
 }
