@@ -21,7 +21,7 @@ hex = "0.4"
 jiff = { version = "0.2", features = ["serde"] }
 log = "0.4"
 olpc-cjson = { version = "0.1", path = "../olpc-cjson" }
-pem = "3"
+pem = "4"
 percent-encoding = "2"
 reqwest = { version = "0.13", optional = true, default-features = false, features = ["stream", "rustls-no-provider"] }
 rustls = "0.23"
